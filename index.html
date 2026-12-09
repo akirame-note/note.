@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>明らかに</title>
+<style>
+  body { margin: 0; padding: 16px 16px 64px; background: #fff; color: #444; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; min-height: 100vh; box-sizing: border-box; }
+  .top-bar { width: 100%; max-width: 400px; display: flex; justify-content: flex-end; }
+  .settings-btn { background: none; border: none; font-size: 16px; color: #bbb; cursor: pointer; padding: 4px; }
+  .key-panel { width: 100%; max-width: 400px; background: #f7f9fa; border: 1px solid #dce6eb; border-radius: 12px; padding: 12px; margin: 6px 0 12px; display: none; flex-direction: column; gap: 8px; box-sizing: border-box; }
+  .key-panel.open { display: flex; }
+  .key-input-row { display: flex; gap: 8px; }
+  .key-input { flex: 1; padding: 8px 10px; border: 1px solid #ccdbe3; border-radius: 8px; font-size: 13px; outline: none; }
+  .key-save-btn { padding: 8px 14px; background: #3b6e8c; color: #fff; border: none; border-radius: 8px; font-size: 13px; cursor: pointer; }
+  .companion-wrapper { position: sticky; top: 8px; z-index: 10; display: flex; flex-direction: column; align-items: center; margin-bottom: 12px; mix-blend-mode: multiply; pointer-events: none; }
+  .companion-box { width: 105px; height: 105px; display: flex; justify-content: center; align-items: center; background: transparent; cursor: pointer; pointer-events: auto; }
+  .companion-box img { width: 100%; height: 100%; object-fit: contain; display: none; mix-blend-mode: multiply; }
+  @keyframes innerBreathe { 0%, 100% { transform: scale(0.86); } 50% { transform: scale(1.04); } }
+  .breathing { animation: innerBreathe 6s ease-in-out infinite; }
+  @keyframes gazeAndDissolve {
+    0% { transform: translateY(0) scale(1); opacity: 1; filter: contrast(100%); }
+    35% { transform: translateY(55px) scale(2.2); opacity: 1; filter: contrast(135%); }
+    65% { transform: translateY(60px) scale(2.3); opacity: 0.2; filter: contrast(120%); }
+    100% { transform: translateY(0) scale(1); opacity: 1; filter: contrast(100%); }
+  }
+  .gazing { animation: gazeAndDissolve 7.5s ease-in-out forwards; }
+  .layers-container { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 22px; margin-bottom: 16px; }
+  .layer-block { display: flex; flex-direction: column; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid #f2f5f7; }
+  .input-card { background: #fafafa; border: 1px solid #e6e6e6; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .btn-group { display: flex; gap: 8px; }
+  .file-btn { flex: 1; padding: 9px; background: #fff; border: 1px solid #e8e8e8; border-radius: 10px; font-size: 12.5px; color: #666; text-align: center; cursor: pointer; }
+  textarea { width: 100%; height: 75px; padding: 8px; border: none; background: none; font-size: 14.5px; resize: none; box-sizing: border-box; outline: none; line-height: 1.6; color: #333; }
+  .preview-img { max-width: 100%; max-height: 200px; border-radius: 10px; display: none; margin: 4px auto; object-fit: contain; }
+  .sense-trigger { align-self: center; background: none; border: none; color: #8aa3b0; font-size: 12px; cursor: pointer; padding: 6px 10px; letter-spacing: 0.04em; }
+  .emotion-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; padding: 2px 0; }
+  .chip { padding: 7px 13px; background: #f7f9fa; border: 1px solid #dce6eb; border-radius: 20px; font-size: 12.5px; color: #56707d; cursor: pointer; }
+  .chip.selected { background: #dfeef5; border-color: #93bbd0; color: #2b5063; }
+  .add-layer-btn { width: 100%; max-width: 400px; padding: 11px; background: #fff; border: 1px dashed #c8d8e0; border-radius: 16px; font-size: 13px; color: #5c7d8e; cursor: pointer; margin-bottom: 18px; }
+  .summary-area { width: 100%; max-width: 400px; display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 6px; padding-top: 16px; border-top: 1px dashed #eaeaea; }
+  .summary-box { width: 100%; background: #f6f9fb; border: 1px solid #d8e6ed; border-radius: 16px; padding: 16px; font-size: 14px; line-height: 1.75; color: #3c5c6e; box-sizing: border-box; display: none; white-space: pre-wrap; }
+  .btn-summary { width: 100%; padding: 14px; background: #eef5f8; color: #3b6e8c; border: 1px solid #cce0eb; border-radius: 25px; font-size: 14px; cursor: pointer; }
+  .btn-summary.active { background: #3b6e8c; color: #fff; }
+  .sub-actions { width: 100%; display: flex; gap: 10px; }
+  .btn-sub { flex: 1; padding: 10px; background: none; border: 1px solid #e0e0e0; border-radius: 20px; font-size: 12.5px; color: #777; cursor: pointer; }
+</style>
+</head>
+<body>
+  <div id="introOverlay" onclick="closeIntro()" style="position:fixed;inset:0;background:#fff;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;transition:opacity 0.8s ease;">
+    <div id="introCompanion" class="companion-box breathing" style="margin-bottom:24px;">
+      <img id="introImg" style="width:100%;height:100%;object-fit:contain;display:none;mix-blend-mode:multiply;">
+      <span id="introPlaceholder" style="font-size:13px;color:#8aa3b0;letter-spacing:0.12em;">明らかに</span>
+    </div>
+    <p id="typewriterText" style="font-size:14.5px;line-height:2.1;color:#4a6370;min-height:150px;max-width:340px;white-space:pre-wrap;margin:0 0 28px;"></p>
+    <button id="startAppBtn" onclick="closeIntro()" style="opacity:0;transition:opacity 0.8s ease;padding:11px 32px;background:#eef5f8;color:#3b6e8c;border:1px solid #cce0eb;border-radius:22px;font-size:13.5px;cursor:pointer;">はじめる</button>
+  </div>
+  <div class="top-bar"><button class="settings-btn" onclick="toggleKeyPanel()">⚙️</button></div>
+  <div class="key-panel" id="keyPanel">
+    <span style="font-size: 11.5px; color: #5c7685;">AIの鍵を貼り付けて決定を押してください</span>
+    <div class="key-input-row">
+      <input type="text" class="key-input" id="apiKeyInput" placeholder="ここに鍵を貼り付け...">
+      <button class="key-save-btn" onclick="saveApiKey()">決定</button>
+    </div>
+    <span id="keyStatus" style="font-size: 11px; color: #3b6e8c;"></span>
+  </div>
+  <div class="companion-wrapper">
+    <label class="companion-box breathing" id="companion" onclick="this.querySelector('input').click()">
+      <span id="placeholderText" style="font-size: 11px; color: #999; text-align: center; line-height: 1.4;">タップして<br>あの子を選ぶ</span>
+      <img id="companionImg" alt="並走する子">
+      <input type="file" accept="image/*" style="display:none" onchange="setCompanionImage(event)">
+    </label>
+  </div>
+  <div class="layers-container" id="layersContainer"></div>
+  <button class="add-layer-btn" onclick="addLayer(true)">＋ 次のアウトプットを重ねる</button>
+  <div class="summary-area"></div>
+<script>
+const defaultEmotions = ['静かな気配', '胸の奥の願い', '言葉にならない揺れ', '小さな温もり', 'そっと見つめる', 'まだ霧の中'];
+const introMessage = "心の奥で何かを訴えている、インナーチャイルド（小さな自分）。\nユング心理学でも、無意識の声を絵や言葉にして意識化することで心が統合されると考えられています。\n評価せず、ただ明らかに見る（＝明らめる）ための静かな並走ノート。";
+let layerCount = 0;
+const layerImages = {};
+
+window.onload = function() {
+  const savedImg = localStorage.getItem('companionImage');
+  if (savedImg) applyCompanionImage(savedImg);
+  const savedKey = localStorage.getItem('geminiApiKey');
+  if (savedKey) {
+    document.getElementById('apiKeyInput').value = savedKey;
+    document.getElementById('keyStatus').textContent = '※鍵は保存されています';
+  }
+  startIntroAnimation();
+  setupBottomControls();
+  addLayer(false);
+};
+
+function startIntroAnimation() {
+  const savedImg = localStorage.getItem('companionImage');
+  if (savedImg) {
+    const introImg = document.getElementById('introImg');
+    introImg.src = savedImg;
+    introImg.style.display = 'block';
+    document.getElementById('introPlaceholder').style.display = 'none';
+  }
+  const textEl = document.getElementById('typewriterText');
+  const companionEl = document.getElementById('introCompanion');
+  const startBtn = document.getElementById('startAppBtn');
+  let i = 0;
+  const timer = setInterval(() => {
+    textEl.textContent += introMessage.charAt(i);
+    i++;
+    if (i >= introMessage.length) {
+      clearInterval(timer);
+      companionEl.classList.remove('breathing');
+      startBtn.style.opacity = '1';
+    }
+  }, 75);
+}
+
+function closeIntro() {
+  const overlay = document.getElementById('introOverlay');
+  if (!overlay) return;
+  overlay.style.opacity = '0';
+  setTimeout(() => { overlay.style.display = 'none'; }, 800);
+}
+
+function toggleKeyPanel() { document.getElementById('keyPanel').classList.toggle('open'); }
+function saveApiKey() {
+  const val = document.getElementById('apiKeyInput').value.trim();
+  localStorage.setItem('geminiApiKey', val);
+  document.getElementById('keyStatus').textContent = val ? '保存しました！' : '鍵を消去しました';
+  setTimeout(() => document.getElementById('keyPanel').classList.remove('open'), 900);
+}
+
+function setCompanionImage(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const imgObj = new Image();
+    imgObj.onload = function() {
+      const canvas = document.createElement('canvas');
+      const max = 320;
+      const scale = Math.min(1, max / Math.max(imgObj.width, imgObj.height));
+      canvas.width = imgObj.width * scale;
+      canvas.height = imgObj.height * scale;
+      canvas.getContext('2d').drawImage(imgObj, 0, 0, canvas.width, canvas.height);
+      const compressed = canvas.toDataURL('image/jpeg', 0.8);
+      applyCompanionImage(compressed);
+      try { localStorage.setItem('companionImage', compressed); } catch (err) {}
+    };
+    imgObj.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function applyCompanionImage(src) {
+  const img = document.getElementById('companionImg');
+  img.src = src;
+  img.style.display = 'block';
+  document.getElementById('placeholderText').style.display = 'none';
+}
+
+async function callGemini(apiKey, parts, temp = 0.7, tokens = 400) {
+  const url = 'https://googleapis.com' + encodeURIComponent(apiKey);
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ contents: [{ parts }], generationConfig: { temperature: temp, maxOutputTokens: tokens } })
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error ? data.error.message : 'APIエラー');
+  const raw = data.candidates[0].content.parts[0].text.trim();
+  return raw.replace(/[（(]\s*\d+\s*文字\s*[）)]\s*$/g, '').trim();
+}
+
+function setupBottomControls() {
+  document.querySelector('.summary-area').innerHTML = `
+    <button class="btn-summary" id="reviewBtn" onclick="requestSummary()">ここまでの並走の総括を受け取る</button>
+    <div class="summary-box" id="summaryBox"></div>
+    <button class="btn-sub" id="copySummaryBtn" onclick="copySummaryText()" style="display:none; width:100%;">総括の言葉をコピーする</button>
+    <div class="sub-actions" id="afterSummaryActions" style="display:none; width:100%; gap:10px; margin-top:4px;">
+      <button class="btn-summary" id="akirameruBtn" onclick="confirmAkirameru()" style="flex:1; padding:12px;">明らめられた</button>
+      <button class="btn-sub" onclick="continueDeeper()" style="flex:1; padding:12px;">まだ続ける</button>
+    </div>`;
+}
+
+function copySummaryText() {
+  const text = document.getElementById('summaryBox').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copySummaryBtn');
+    btn.textContent = 'コピーしました！';
+    setTimeout(() => { btn.textContent = '総括の言葉をコピーする'; }, 1800);
+  });
+}
+
+function addLayer(shouldScroll = false) {
+  layerCount++;
+  const id = layerCount;
+  const block = document.createElement('div');
+  block.className = 'layer-block';
+  block.dataset.layerId = id;
+  block.innerHTML = `
+    <div class="input-card">
+      <div class="btn-group">
+        <label class="file-btn">📷 写真を撮る<input type="file" accept="image/*" capture="environment" style="display:none" onchange="previewLayerImage(event, ${id})"></label>
+        <label class="file-btn">🖼️ 画像を選ぶ<input type="file" accept="image/*" style="display:none" onchange="previewLayerImage(event, ${id})"></label>
+      </div>
+      <img class="preview-img" id="img-${id}">
+      <textarea class="layer-text" id="text-${id}" placeholder="頭の中にあることを、そのまま出して大丈夫…メモを撮っても（なければ書かなくてよい）"></textarea>
+    </div>
+    <button class="sense-trigger" id="trigger-${id}" onclick="processLayer(${id})">・ みたものから気配とタグを思い浮かべる… ・</button>
+    <div id="answer-${id}" style="font-size:13.5px;color:#3c5c6e;background:#f4f8fb;border:1px solid #dce8f0;border-radius:12px;padding:12px 14px;line-height:1.8;display:none;"></div>
+    <div class="emotion-row" id="emotions-${id}"></div>
+    <div id="hint-${id}" style="font-size:13px;color:#4f6d7d;text-align:center;line-height:1.7;padding:4px 10px;display:none;"></div>`;
+  document.getElementById('layersContainer').appendChild(block);
+  if (shouldScroll) {
+    setTimeout(() => block.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
+  }
+}
+
+function previewLayerImage(event, id) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = document.getElementById(`img-${id}`);
+    img.src = e.target.result;
+    img.style.display = 'block';
+    layerImages[id] = { mime: file.type, base64: e.target.result.split(',')[1] };
+    processLayer(id);
+  };
+  reader.readAsDataURL(file);
+}
+
+function collectHistoryContext() {
+  const texts = Array.from(document.querySelectorAll('.layer-text')).map(t => t.value.trim()).filter(v => v);
+  const emos = [...new Set(Array.from(document.querySelectorAll('.chip.selected')).map(c => c.textContent))];
+  return { texts, emos };
+}
+
+async function processLayer(id) {
+  const trigger = document.getElementById(`trigger-${id}`);
+  const answerBox = document.getElementById(`answer-${id}`);
+  const textVal = document.getElementById(`text-${id}`).value.trim();
+  const imgData = layerImages[id];
+  const apiKey = localStorage.getItem('geminiApiKey');
+  const isQuestion = /[？?]$/.test(textVal);
+
+  trigger.textContent = isQuestion ? '・ あなたの言葉の奥に耳を澄ませています... ・' : '・ みたものから気配を拾っています... ・';
+
+  if (!apiKey) {
+    renderChips(id, defaultEmotions);
+    trigger.style.display = 'none';
+    return;
+  }
+
+  if (isQuestion) {
+    const { texts, emos } = collectHistoryContext();
+    const parts = [{ text: `あなたは「評価・肯定・慰め・結論づけを一切せず、ただ目の前の事実と心の動きを静かな鏡のように映し出す（明らめる）」並走者です。ユーザーから「？」がついた問いかけがありました。「大丈夫だよ」「抱きしめてあげて」といった安易な肯定や慰め、勝手に物語を結論づけることは厳禁です。これまでの絵・言葉・選んだタグの事実だけを丁寧に繋ぎ合わせ、ユーザー自身が自分の本音を見つめられる静かな問いや視点（3文・130文字以内、文字数表記なし）を返してください。` }];
+    if (texts.length) parts.push({ text: "これまでのコメント：\n" + texts.join("\n") });
+    if (emos.length) parts.push({ text: "選んだタグ：" + emos.join("、") });
+    parts.push({ text: "今回の問い：" + textVal });
+    Object.values(layerImages).forEach(img => parts.push({ inline_data: { mime_type: img.mime, data: img.base64 } }));
+
+    try {
+      answerBox.textContent = await callGemini(apiKey, parts, 0.7, 350);
+    } catch (e) {
+      answerBox.textContent = '通信エラー：' + e.message;
+    }
+    answerBox.style.display = 'block';
+    trigger.style.display = 'none';
+    addLayer(true);
+    return;
+  }
+
+  const parts = [{ text: `あなたは静かな鏡のような並走者です。ユーザーがアウトプットした「絵・写真」の見たままの情景・質感・動きや、「書かれたコメント」の事実をそのままくみ取ってください。ネガティブにもポジティブにも偏らず、また勝手に意味づけ・結論づけをせず、見たままの様子や空気感、心の微細な手触りを表す短い言葉（各3〜10文字）を6つだけ生成してください。「ご提示いただいた〜」などの前置き文や説明文、番号は一切書かず、単語・短いフレーズだけを「、」区切りで6つ出力してください。` }];
+  if (textVal) parts.push({ text: "書かれたコメント：" + textVal });
+  if (imgData) parts.push({ inline_data: { mime_type: imgData.mime, data: imgData.base64 } });
+
+  try {
+    const raw = await callGemini(apiKey, parts, 0.7, 150);
+    const cleaned = raw.replace(/^.*[:：]\s*/g, '').replace(/[「」『』・\d\.]/g, '');
+    const list = cleaned.split(/[、,\n]+/).map(s => s.trim()).filter(s => s && s.length <= 14).slice(0, 6);
+    renderChips(id, list.length > 0 ? list : defaultEmotions);
+  } catch (e) {
+    renderChips(id, defaultEmotions);
+  }
+  trigger.style.display = 'none';
+}
+
+function renderChips(id, list) {
+  document.getElementById(`emotions-${id}`).innerHTML = list.map(emo => `<button class="chip" onclick="onSelectChip(this, ${id})">${emo}</button>`).join('');
+}
+
+async function onSelectChip(btn, id) {
+  btn.classList.toggle('selected');
+  const all = document.querySelectorAll('.layer-block');
+  if (Number(all[all.length - 1].dataset.layerId) === id && btn.classList.contains('selected')) {
+    addLayer(false);
+  }
+
+  if (btn.classList.contains('selected')) {
+    const hintBox = document.getElementById(`hint-${id}`);
+    const textVal = document.getElementById(`text-${id}`).value.trim();
